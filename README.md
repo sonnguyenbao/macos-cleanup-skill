@@ -33,3 +33,9 @@ Requires macOS and bash. Docker, npm, pnpm, uv and Homebrew options run only whe
 - Trash, system caches and Docker images are separate, opt-in choices.
 
 Review `scripts/macos_clean.sh` before you run it on your machine.
+
+## License
+
+Personal Use License 1.0. See [LICENSE](LICENSE).
+
+You may use and customize this skill for your own personal, non-commercial purposes. You may not redistribute it, and commercial use requires written permission from the copyright holder.
