@@ -1,0 +1,92 @@
+---
+name: macos-cleanup
+description: Find and clean up old apps, caches, logs, package caches and developer leftovers on macOS, with a checklist of options (risk and effect shown) so the user chooses what to remove. Use when the user asks to clean up disk, free space, clear caches or logs, clean Docker, npm, pnpm, uv, pip, Homebrew, Xcode or old Python packages, remove leftover app data, or find what is taking space in ~/Library, /Applications, or ~/.cursor.
+---
+
+# macOS cleanup
+
+Measure first. Show a checklist. Run only what the user picks.
+
+## Workflow
+
+1. **Scan** (read-only):
+   ```bash
+   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh scan
+   ```
+2. **Checklist:** print the options. Each has an ID, a risk level and its effect:
+   ```bash
+   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh list
+   ```
+   Present them as a checklist (`[ ]`) grouped by risk. Ask the user to tick the IDs they want.
+3. **Dry run** the chosen IDs. Nothing is deleted:
+   ```bash
+   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache
+   ```
+   Show the sizes it reports. Ask for a final yes.
+4. **Apply** only after the yes:
+   ```bash
+   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply
+   ```
+   Add `--quit-apps` only if the user agrees to quit running browsers or chat apps. The script quits them gracefully and never force-kills.
+5. **Verify:** `df -h /` and `brew doctor` if Homebrew was used. Report the before and after sizes.
+
+## Checklist options
+
+| ID | Risk | What it cleans | Effect |
+|---|---|---|---|
+| `browser-cache` | low | Chromium browser caches (Chrome, Edge, Arc, Comet, CocCoc, Brave) | Keeps logins, cookies, history, bookmarks, extensions. Slower first page load |
+| `chat-cache` | low | Slack and Zalo caches and logs | Messages stay. Images may download again |
+| `user-caches` | low | `~/Library/Caches` and `~/Library/Logs` | Apps rebuild caches. Running apps may show one-time errors |
+| `updater-leftovers` | low | Downloaded but not installed app updates | The app downloads them again when it updates |
+| `agent-logs` | low | `~/.claude/debug`, `~/.claude/telemetry`, `~/.codex/archived_sessions` | Projects, skills and settings are kept |
+| `npm-cache` | low | `~/.npm/_cacache` | Next npm install downloads again |
+| `pnpm-prune` | low | Packages in the pnpm store that no project uses | Project packages are kept |
+| `uv-cache` | low | `~/.cache/uv` | Next uv install downloads again. Skipped while uv runs |
+| `pip-cache` | low | `~/Library/Caches/pip` | Next pip install downloads again |
+| `brew-cache` | low | Homebrew downloads and old package versions | Installed packages keep working |
+| `xcode-derived` | low | Xcode DerivedData and unavailable simulators | Next build is slower once |
+| `python-old` | medium | `~/Library/Python/<ver>` with no matching Homebrew Python | Removes packages for Python versions you no longer have |
+| `brew-autoremove` | medium | Dependencies that nothing installed needs | Read the dry-run list first |
+| `docker-prune` | medium | Docker stopped containers, dangling images, build cache | Volumes are kept. Skipped if Docker is not running |
+| `docker-unused-images` | high | Every image not used by a container | Images must be pulled again. Volumes are kept |
+| `browser-models` | medium | Browser on-device AI models | Several GB. Re-downloaded on demand |
+| `gradle-m2` | medium | `~/.gradle/caches`, `~/.m2/repository` | Next build downloads dependencies again |
+| `ai-models` | medium | Hugging Face and Ollama model files | Models must be downloaded again. Large |
+| `system-caches` | medium | `/Library/Caches` | Needs passwordless sudo. Otherwise the user runs the command |
+| `trash` | high | Empty Trash | Permanent |
+
+Developer options are included for common tools. Only the IDs the user picks run.
+
+## Never cleaned by the script
+
+Ask the user explicitly before any of these, and only as a separate step:
+- Browser profile data: passwords, cookies, sessions, extension storage (`Storage/ext`), Service Worker data.
+- Chat and message stores: `ZaloData/Database`, `LarkInternational/aha`, `Cursor/User/globalStorage/state.vscdb`.
+- Saved connections (`PremiumSoft CyberTech/Navicat CC/*/conn.plist`), SSH keys, keychains, `~/.env*`, `~/Documents`, `~/Desktop`.
+- `~/Library/Mail`, `~/Library/Metadata`, `~/Library/Daemon Containers`, `~/Library/Containers`, `~/Library/Group Containers`, `~/Library/Biome`.
+- APFS local snapshots (Time Machine backups) and `/private/var/log`.
+- Docker volumes (`docker volume prune`).
+- `node_modules` and virtualenvs inside projects. Ask per project.
+
+## Rules
+
+- **Read-only first.** Scan and dry run delete nothing.
+- **Never delete data without a yes.** Report what each option removes before applying it.
+- **Sparse disk images:** `ls -lh` shows the maximum size (Docker.raw can show 60G while using 5G). Measure with `du`.
+- **Container symlinks:** in `~/Library/Containers/<id>/Data`, `Downloads`, `Desktop`, `Movies`, `Music` and `Pictures` link to the real home folders. Run `ls -la` before measuring a container.
+- **Running apps:** the script skips their data. Stop and ask before quitting an app.
+- **Installed check:** before calling data a leftover, confirm the app is absent from `/Applications` and `~/Applications`. Publisher names are not app names: PremiumSoft CyberTech makes Navicat, which is installed.
+- **Do not inflate the total.** Never recommend deleting a useful cache just to raise the amount freed.
+
+## Execution notes
+
+- **No `set -e` with `rm -rf`.** Check results by re-measuring with `du`, not by exit code.
+- **Expected failures:** `Operation not permitted` on `.com.apple.containermanagerd.metadata.plist` leaves an empty shell after the contents are removed. Report it as expected. `sudo` will not help.
+- **`simctl runtime delete` is silent and asynchronous.** Check later with `xcrun simctl runtime list`.
+- **Agent shells have no TTY, so `sudo` fails.** Run `sudo -n true` first. If that fails, give the user one combined command and ask them to paste the output.
+- **Opening a folder:** `open` fails in the sandbox. Use `osascript -e 'tell application "Finder" to open POSIX file "/path"'`.
+- **Original script:** `~/scripts/macos_clean_suit.sh` is unchanged. It uses `pkill -f`, empties the Trash, runs `sudo` against `/private/var/log`, and thins APFS snapshots. This skill's script does none of those by default.
+
+## Output
+
+Report as a table: item, size before, size after, action. Then list what was skipped and why. Keep it short.
