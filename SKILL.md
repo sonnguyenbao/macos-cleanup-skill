@@ -1,9 +1,11 @@
 ---
 name: macos-cleanup
-description: Find and clean up old apps, caches, logs, package caches and developer leftovers on macOS, with a checklist of options (risk and effect shown) so the user chooses what to remove. Use when the user asks to clean up disk, free space, clear caches or logs, clean Docker, npm, pnpm, uv, pip, Homebrew, Xcode or old Python packages, remove leftover app data, or find what is taking space in ~/Library, /Applications, or ~/.cursor.
+description: Clean up macOS disk space with a checklist of options (risk and effect shown). Scan, pick cleanup IDs, dry-run, then apply only what the user approved. Covers caches, logs, npm, pnpm, uv, pip, Homebrew, Xcode, old Python packages, Docker and the Trash.
 ---
 
 # macOS cleanup
+
+The script is `scripts/macos_clean.sh` inside this skill's folder (the folder that contains `scripts/`). Run it from there, or use the full path. If you cannot find it, ask the user where the repository is.
 
 Measure first. Show a checklist. Run only what the user picks.
 

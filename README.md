@@ -11,9 +11,22 @@ Options cover browser and chat-app caches, user caches and logs, package caches 
 ## Install
 
 ```bash
-git clone https://github.com/sonnguyenbao/macos-cleanup-skill
-cd macos-cleanup-skill
+git clone https://github.com/sonnguyenbao/macos-cleanup-skill ~/tools/macos-cleanup-skill
+cd ~/tools/macos-cleanup-skill
 ```
+
+Then connect it to your AI tool. The script is plain bash, so any tool that can run shell commands works.
+
+| Tool | Setup |
+|---|---|
+| Claude Code | Copy or link the folder to `~/.claude/skills/macos-cleanup`. Uses `SKILL.md`. |
+| Codex | Add `AGENTS.md` to the project, or to `~/.codex/AGENTS.md` for all projects. |
+| Cursor | Open this folder as a project. Uses `.cursor/rules/macos-cleanup.mdc`. Also reads `AGENTS.md`. |
+| Other tools (for example DeepSeek-based agents) | Give the tool `AGENTS.md` as its instructions, or paste it into its system prompt. Not tested here. |
+
+The instructions in every file come from `src/body.md`. Edit that file, then run `tools/build-adapters.sh` to regenerate `SKILL.md`, `AGENTS.md` and the Cursor rule.
+
+Tested with Claude Code. Codex, Cursor and other tools are not tested yet.
 
 ## Use
 
