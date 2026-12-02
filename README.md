@@ -1,6 +1,6 @@
 # macos-cleanup-skill
 
-A Claude Code skill that cleans up macOS disk space with a checklist.
+A skill that cleans up macOS disk space with a checklist.
 
 - Scans disk use (read-only).
 - Lists cleanup options with an ID, risk level and effect.
@@ -11,16 +11,17 @@ Options cover browser and chat-app caches, user caches and logs, package caches 
 ## Install
 
 ```bash
-git clone https://github.com/sonnguyenbao/macos-cleanup-skill ~/.claude/skills/macos-cleanup
+git clone https://github.com/sonnguyenbao/macos-cleanup-skill
+cd macos-cleanup-skill
 ```
 
 ## Use
 
 ```bash
-~/.claude/skills/macos-cleanup/scripts/macos_clean.sh list
-~/.claude/skills/macos-cleanup/scripts/macos_clean.sh scan
-~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache          # dry run
-~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply  # delete
+scripts/macos_clean.sh list
+scripts/macos_clean.sh scan
+scripts/macos_clean.sh clean --only npm-cache,brew-cache          # dry run
+scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply  # delete
 ```
 
 Requires macOS and bash. Docker, npm, pnpm, uv and Homebrew options run only when those tools are installed.

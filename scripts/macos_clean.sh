@@ -16,7 +16,7 @@ METHODS=(
 "chat-cache|low|Chat app caches (Slack, Zalo)|Removes caches and logs. Messages stay. Images and files may download again."
 "user-caches|low|User caches and logs (~/Library/Caches, ~/Library/Logs)|Apps rebuild their caches. Running apps may show one-time errors. Browser, Slack and Zalo folders are handled by their own methods."
 "updater-leftovers|low|Pending app update downloads (Application Support/Caches/*-updater)|Removes update packages that were downloaded but never installed. The app downloads them again when it updates."
-"agent-logs|low|AI tool logs (~/.claude/debug, telemetry, ~/.codex/archived_sessions)|Removes old logs and archived sessions. Projects, skills and settings are kept."
+"codex-logs|low|Codex archived sessions (~/.codex/archived_sessions)|Removes archived Codex sessions. Active sessions and settings are kept."
 "npm-cache|low|npm cache (~/.npm/_cacache)|The next npm install downloads packages again."
 "pnpm-prune|low|pnpm store prune|Removes packages that no project uses. Packages your projects use are kept."
 "uv-cache|low|uv cache (~/.cache/uv)|The next uv install downloads packages again. Skipped while a uv process runs."
@@ -174,9 +174,7 @@ updater_leftovers() {
   for d in "$HOME/Library/Application Support/Caches"/*-updater; do drop "$d"; done
 }
 
-agent_logs() {
-  drop "$HOME/.claude/debug"
-  drop "$HOME/.claude/telemetry"
+codex_logs() {
   drop "$HOME/.codex/archived_sessions"
 }
 
@@ -267,7 +265,7 @@ run_method() {
     chat-cache) chat_apps ;;
     user-caches) user_caches ;;
     updater-leftovers) updater_leftovers ;;
-    agent-logs) agent_logs ;;
+    codex-logs) codex_logs ;;
     npm-cache) m_npm ;;
     pnpm-prune) m_pnpm ;;
     uv-cache) m_uv ;;

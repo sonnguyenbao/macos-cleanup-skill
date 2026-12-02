@@ -11,21 +11,21 @@ Measure first. Show a checklist. Run only what the user picks.
 
 1. **Scan** (read-only):
    ```bash
-   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh scan
+   scripts/macos_clean.sh scan
    ```
 2. **Checklist:** print the options. Each has an ID, a risk level and its effect:
    ```bash
-   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh list
+   scripts/macos_clean.sh list
    ```
    Present them as a checklist (`[ ]`) grouped by risk. Ask the user to tick the IDs they want.
 3. **Dry run** the chosen IDs. Nothing is deleted:
    ```bash
-   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache
+   scripts/macos_clean.sh clean --only npm-cache,brew-cache
    ```
    Show the sizes it reports. Ask for a final yes.
 4. **Apply** only after the yes:
    ```bash
-   ~/.claude/skills/macos-cleanup/scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply
+   scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply
    ```
    Add `--quit-apps` only if the user agrees to quit running browsers or chat apps. The script quits them gracefully and never force-kills.
 5. **Verify:** `df -h /` and `brew doctor` if Homebrew was used. Report the before and after sizes.
@@ -38,7 +38,7 @@ Measure first. Show a checklist. Run only what the user picks.
 | `chat-cache` | low | Slack and Zalo caches and logs | Messages stay. Images may download again |
 | `user-caches` | low | `~/Library/Caches` and `~/Library/Logs` | Apps rebuild caches. Running apps may show one-time errors |
 | `updater-leftovers` | low | Downloaded but not installed app updates | The app downloads them again when it updates |
-| `agent-logs` | low | `~/.claude/debug`, `~/.claude/telemetry`, `~/.codex/archived_sessions` | Projects, skills and settings are kept |
+| `codex-logs` | low | `~/.codex/archived_sessions` | Active sessions and settings are kept |
 | `npm-cache` | low | `~/.npm/_cacache` | Next npm install downloads again |
 | `pnpm-prune` | low | Packages in the pnpm store that no project uses | Project packages are kept |
 | `uv-cache` | low | `~/.cache/uv` | Next uv install downloads again. Skipped while uv runs |
