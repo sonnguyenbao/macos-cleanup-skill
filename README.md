@@ -36,6 +36,4 @@ Review `scripts/macos_clean.sh` before you run it on your machine.
 
 ## License
 
-Personal Use License 1.0. See [LICENSE](LICENSE).
-
-You may use and customize this skill for your own personal, non-commercial purposes. You may not redistribute it, and commercial use requires written permission from the copyright holder.
+[PolyForm Strict License 1.0.0](LICENSE). You may use this skill for noncommercial purposes. Making changes to it or distributing it requires written permission from the copyright holder.
