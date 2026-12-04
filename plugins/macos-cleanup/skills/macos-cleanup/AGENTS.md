@@ -92,7 +92,7 @@ Ask the user explicitly before any of these, and only as a separate step:
 
 ## Execution notes
 
-- **No `set -e` with `rm -rf`.** Check results by re-measuring with `du`, not by exit code.
+- **No `set -e` with bulk deletes.** Check results by re-measuring with `du`, not by exit code.
 - **Expected failures:** `Operation not permitted` on `.com.apple.containermanagerd.metadata.plist` leaves an empty shell after the contents are removed. Report it as expected. `sudo` will not help.
 - **`simctl runtime delete` is silent and asynchronous.** Check later with `xcrun simctl runtime list`.
 - **Agent shells have no TTY, so `sudo` fails.** Run `sudo -n true` first. If that fails, give the user one combined command and ask them to paste the output.

@@ -8,7 +8,7 @@ All actions come from one bash script, `skills/macos-cleanup/scripts/macos_clean
 
 - `scan` and `ram`: read-only. They run `df`, `du`, `ps`, `sysctl`, `memory_pressure` and `find` on your home folder.
 - `clean --only IDS`: a dry run. It lists what it would remove and deletes nothing.
-- `clean --only IDS --apply`: deletes only the chosen items with `rm -rf`. Some options run `brew cleanup`, `pnpm store prune`, `docker ... prune` or `xcrun simctl delete unavailable`.
+- `clean --only IDS --apply`: deletes only the chosen items, one entry at a time with `find -depth -delete` (symlinks are removed, never followed). Some options run `brew cleanup`, `pnpm store prune`, `docker ... prune` or `xcrun simctl delete unavailable`.
 - `--quit-apps` (optional): asks running apps to quit with `osascript`. It never force-kills.
 
 The script makes no network requests and sends no data anywhere. It does not change Claude settings or permissions. `sudo` is used only for `system-caches`, and only if it works without a password.

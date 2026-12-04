@@ -71,13 +71,22 @@ kb() { [[ -e "$1" ]] || { echo 0; return; }; du -sk "$1" 2>/dev/null | awk '{pri
 is_running() { pgrep -f "/$1.app/" >/dev/null 2>&1; }
 selected() { [[ ",$ONLY," == *",$1,"* ]]; }
 
+# remove_tree PATH: delete PATH and everything under it, depth first, one entry at a time.
+# find does not follow symlinks: a link is removed itself, never its target.
+# Refuses empty paths, "/" and the home folder.
+remove_tree() {
+  local p="$1"
+  case "$p" in ""|"/"|"$HOME"|"$HOME/") echo "  refused: unsafe path '$p'" >&2; return 1 ;; esac
+  find "$p" -depth -delete 2>/dev/null
+}
+
 # drop PATH: delete with --apply, otherwise report. Adds the size to the total.
 drop() {
   local p="$1" s
   [[ -e "$p" || -L "$p" ]] || return 0
   s=$(kb "$p")
   if (( APPLY )); then
-    rm -rf -- "$p" 2>/dev/null
+    remove_tree "$p"
     if [[ -e "$p" ]]; then echo "  FAILED        $((s / 1024)) MB  $p"; return 0; fi
     echo "  removed       $((s / 1024)) MB  $p"
   else
@@ -315,12 +324,12 @@ m_ai_models() { drop "$HOME/.cache/huggingface"; drop "$HOME/.ollama/models"; }
 
 m_system_caches() {
   if ! sudo -n true 2>/dev/null; then
-    echo "  skipped: sudo needs a password. Run yourself: sudo rm -rf /Library/Caches/*"
+    echo "  skipped: sudo needs a password. Run yourself: sudo find /Library/Caches -mindepth 1 -depth -delete"
     return
   fi
   if (( APPLY )); then
     local c
-    for c in /Library/Caches/*; do sudo rm -rf -- "$c" 2>/dev/null; done
+    for c in /Library/Caches/*; do sudo find "$c" -depth -delete 2>/dev/null; done
     echo "  cleared /Library/Caches"
   else
     echo "  would clear /Library/Caches ($(du -sh /Library/Caches 2>/dev/null | cut -f1))"
