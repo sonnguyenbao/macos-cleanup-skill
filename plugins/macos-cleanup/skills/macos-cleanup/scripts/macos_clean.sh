@@ -14,7 +14,7 @@ shopt -s nullglob
 METHODS=(
 "browser-cache|low|Browser caches (Chrome, Edge, Arc, Comet, CocCoc, Brave)|Removes disk and code caches. Logins, cookies, history, bookmarks, extensions and profiles are kept. Pages load slower on the first visit."
 "chat-cache|low|Chat app caches (Slack, Zalo)|Removes caches and logs. Messages stay. Images and files may download again."
-"user-caches|low|User caches and logs (~/Library/Caches, ~/Library/Logs)|Apps rebuild their caches. Running apps may show one-time errors. Browser, Slack and Zalo folders are handled by their own methods."
+"user-caches|medium|User caches and logs (~/Library/Caches, ~/Library/Logs)|Apps rebuild their caches. Running apps may show one-time errors. Browser, Slack and Zalo folders are handled by their own methods."
 "updater-leftovers|low|Pending app update downloads (Application Support/Caches/*-updater)|Removes update packages that were downloaded but never installed. The app downloads them again when it updates."
 "codex-logs|low|Codex archived sessions (~/.codex/archived_sessions)|Removes archived Codex sessions. Active sessions and settings are kept."
 "npm-cache|low|npm cache (~/.npm/_cacache)|The next npm install downloads packages again."

@@ -63,7 +63,7 @@ The user decides what runs. You do not.
 |---|---|---|---|
 | `browser-cache` | low | Chromium browser caches (Chrome, Edge, Arc, Comet, CocCoc, Brave) | Keeps logins, cookies, history, bookmarks, extensions. Slower first page load |
 | `chat-cache` | low | Slack and Zalo caches and logs | Messages stay. Images may download again |
-| `user-caches` | low | `~/Library/Caches` and `~/Library/Logs` | Apps rebuild caches. Running apps may show one-time errors |
+| `user-caches` | medium | `~/Library/Caches` and `~/Library/Logs` | Apps rebuild caches. Running apps may show one-time errors |
 | `updater-leftovers` | low | Downloaded but not installed app updates | The app downloads them again when it updates |
 | `codex-logs` | low | `~/.codex/archived_sessions` | Active sessions and settings are kept |
 | `npm-cache` | low | `~/.npm/_cacache` | Next npm install downloads again |
