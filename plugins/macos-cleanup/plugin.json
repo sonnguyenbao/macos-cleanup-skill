@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "macos-cleanup",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Checklist-driven macOS cleanup and RAM report. Scan, pick IDs, dry-run, then apply only what you approved.",
   "author": { "name": "sonnguyenbao", "url": "https://github.com/sonnguyenbao" },
   "homepage": "https://github.com/sonnguyenbao/portable-skills",
