@@ -3,10 +3,11 @@
 A skill that cleans up macOS disk space with a checklist.
 
 - Scans disk use (read-only).
+- Reports RAM use per app (`ram`) with tips. Read-only.
 - Lists cleanup options with an ID, risk level and effect.
 - Dry-runs the options you pick. Deletes only with `--apply`.
 
-Options cover browser and chat-app caches, user caches and logs, package caches (npm, pnpm, uv, pip, Homebrew), Xcode DerivedData, old Python user packages, Docker, and the Trash.
+Options cover browser and chat-app caches, user caches and logs, package caches (npm, pnpm, uv, pip, Homebrew), Xcode DerivedData, editor caches and obsolete extensions (Cursor, VS Code), Electron app caches, test browsers, old Python user packages, Docker, and the Trash.
 
 ## Install
 
@@ -33,6 +34,7 @@ Tested with Claude Code. Codex, Cursor and other tools are not tested yet.
 ```bash
 scripts/macos_clean.sh list
 scripts/macos_clean.sh scan
+scripts/macos_clean.sh ram
 scripts/macos_clean.sh clean --only npm-cache,brew-cache          # dry run
 scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply  # delete
 ```

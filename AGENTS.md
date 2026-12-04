@@ -10,6 +10,10 @@ Measure first. Show a checklist. Run only what the user picks.
    ```bash
    scripts/macos_clean.sh scan
    ```
+   For RAM, run the read-only report. It shows RAM per app, leftover dev processes and tips for running apps. It kills nothing:
+   ```bash
+   scripts/macos_clean.sh ram
+   ```
 2. **Checklist:** print the options. Each has an ID, a risk level and its effect:
    ```bash
    scripts/macos_clean.sh list
@@ -46,7 +50,11 @@ Measure first. Show a checklist. Run only what the user picks.
 | `brew-autoremove` | medium | Dependencies that nothing installed needs | Read the dry-run list first |
 | `docker-prune` | medium | Docker stopped containers, dangling images, build cache | Volumes are kept. Skipped if Docker is not running |
 | `docker-unused-images` | high | Every image not used by a container | Images must be pulled again. Volumes are kept |
+| `editor-cache` | low | Cursor, VS Code, Windsurf, VSCodium caches and logs | Keeps settings, extensions, workspace state, chat history. Skipped while the editor runs |
+| `editor-old-extensions` | low | Extension folders the editor marked obsolete (`extensions/.obsolete`) | Current extensions are kept. Skipped while the editor runs |
+| `electron-cache` | low | Caches of Discord, Notion, Postman, Figma, Linear, Obsidian | Keeps logins and local data. Skipped while the app runs |
 | `browser-models` | medium | Browser on-device AI models | Several GB. Re-downloaded on demand |
+| `test-browsers` | medium | Puppeteer, Playwright, Selenium browser downloads | Next test run downloads them again |
 | `gradle-m2` | medium | `~/.gradle/caches`, `~/.m2/repository` | Next build downloads dependencies again |
 | `ai-models` | medium | Hugging Face and Ollama model files | Models must be downloaded again. Large |
 | `system-caches` | medium | `/Library/Caches` | Needs passwordless sudo. Otherwise the user runs the command |
@@ -54,10 +62,17 @@ Measure first. Show a checklist. Run only what the user picks.
 
 Developer options are included for common tools. Only the IDs the user picks run.
 
+## RAM report
+
+`ram` is advice only. Tell the user which apps use the most RAM and give the matching tip. Quit an app only after the user agrees. Do not recommend killing a process by name pattern.
+
+`scan` also lists wasted data: obsolete editor extensions, editor workspaces whose folder no longer exists, and `node_modules` not touched for 90 days. Workspaces and `node_modules` are report only. Ask per project.
+
 ## Never cleaned by the script
 
 Ask the user explicitly before any of these, and only as a separate step:
 - Browser profile data: passwords, cookies, sessions, extension storage (`Storage/ext`), Service Worker data.
+- Editor workspace state (`workspaceStorage`, `globalStorage`): holds chat history.
 - Chat and message stores: `ZaloData/Database`, `LarkInternational/aha`, `Cursor/User/globalStorage/state.vscdb`.
 - Saved connections (`PremiumSoft CyberTech/Navicat CC/*/conn.plist`), SSH keys, keychains, `~/.env*`, `~/Documents`, `~/Desktop`.
 - `~/Library/Mail`, `~/Library/Metadata`, `~/Library/Daemon Containers`, `~/Library/Containers`, `~/Library/Group Containers`, `~/Library/Biome`.

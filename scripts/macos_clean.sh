@@ -27,7 +27,11 @@ METHODS=(
 "brew-autoremove|medium|brew autoremove (unused dependencies)|Removes dependency packages that nothing installed needs. Read the dry-run list first."
 "docker-prune|medium|Docker: stopped containers, dangling images, build cache|Removes stopped containers and unused build cache. Volumes are NOT touched. Skipped if Docker is not running."
 "docker-unused-images|high|Docker: all images not used by a container|Every unused image is deleted and must be pulled again before use. Volumes are NOT touched."
+"editor-cache|low|Editor caches (Cursor, VS Code, Windsurf, VSCodium)|Removes CachedData, Cache, GPUCache, logs and cached extension downloads. Settings, extensions, workspace state and chat history are kept. Skipped while the editor runs."
+"editor-old-extensions|low|Obsolete editor extension versions (listed in extensions/.obsolete)|Removes old extension folders that the editor itself marked obsolete. Current extensions are kept. Skipped while the editor runs."
+"electron-cache|low|Electron app caches (Discord, Notion, Postman, Figma, Linear, Obsidian)|Removes Cache, Code Cache, GPUCache and logs. Logins, workspaces and local data are kept. Skipped while the app runs."
 "browser-models|medium|Browser on-device AI models|Several GB. The browser downloads them again on demand."
+"test-browsers|medium|Test browser downloads (Puppeteer, Playwright, Selenium)|Removes downloaded Chromium and driver builds. The next test run downloads them again."
 "gradle-m2|medium|Gradle and Maven caches (~/.gradle/caches, ~/.m2/repository)|The next build downloads dependencies again, which can be slow."
 "ai-models|medium|Hugging Face and Ollama model files|Models must be downloaded again before use. Large files."
 "system-caches|medium|System caches /Library/Caches (needs passwordless sudo)|Removes system-wide caches. Runs only if sudo works without a password."
@@ -38,7 +42,8 @@ usage() {
   cat <<'EOF'
 Usage:
   macos_clean.sh list                      show the checklist (IDs, risk, effect)
-  macos_clean.sh scan                      read-only report of disk use
+  macos_clean.sh scan                      read-only report of disk use and developer app data
+  macos_clean.sh ram                       read-only report of RAM use by app, with tips
   macos_clean.sh clean --only IDS [opts]   dry run for the chosen IDS (comma-separated)
 
 Options:
@@ -174,6 +179,70 @@ updater_leftovers() {
   for d in "$HOME/Library/Application Support/Caches"/*-updater; do drop "$d"; done
 }
 
+# editor_dirs: "Application Support folder|App name|extensions folder"
+EDITORS=(
+  "Cursor|Cursor|$HOME/.cursor/extensions"
+  "Code|Visual Studio Code|$HOME/.vscode/extensions"
+  "Windsurf|Windsurf|$HOME/.windsurf/extensions"
+  "VSCodium|VSCodium|$HOME/.vscode-oss/extensions"
+)
+EDITOR_SAFE=("CachedData" "Cache" "Code Cache" "GPUCache" "DawnCache" "DawnGraphiteCache" "DawnWebGPUCache" "CachedExtensionVSIXs" "logs" "Crashpad")
+
+editor_cache() {
+  local e dir app base item
+  for e in "${EDITORS[@]}"; do
+    IFS='|' read -r dir app _ <<< "$e"
+    base="$HOME/Library/Application Support/$dir"
+    [[ -d "$base" ]] || continue
+    echo "-- $app"
+    app_gate "$app" || continue
+    for item in "${EDITOR_SAFE[@]}"; do drop "$base/$item"; done
+  done
+}
+
+editor_old_extensions() {
+  local e app ext obs name
+  for e in "${EDITORS[@]}"; do
+    IFS='|' read -r _ app ext <<< "$e"
+    obs="$ext/.obsolete"
+    [[ -f "$obs" ]] || continue
+    echo "-- $app"
+    app_gate "$app" || continue
+    # .obsolete is JSON: {"publisher.name-version":true,...}. Only listed folders are removed.
+    while IFS= read -r name; do
+      [[ -n "$name" && "$name" != */* ]] && drop "$ext/$name"
+    done < <(grep -oE '"[^"]+":true' "$obs" | sed -E 's/^"([^"]+)":true$/\1/')
+  done
+}
+
+ELECTRON_APPS=(
+  "discord|Discord"
+  "Notion|Notion"
+  "Postman|Postman"
+  "Figma|Figma"
+  "Linear|Linear"
+  "obsidian|Obsidian"
+)
+ELECTRON_SAFE=("Cache" "Code Cache" "GPUCache" "DawnCache" "DawnGraphiteCache" "DawnWebGPUCache" "Crashpad" "logs" "Logs")
+
+electron_cache() {
+  local e dir app base item
+  for e in "${ELECTRON_APPS[@]}"; do
+    dir="${e%%|*}"; app="${e##*|}"
+    base="$HOME/Library/Application Support/$dir"
+    [[ -d "$base" ]] || continue
+    echo "-- $app"
+    app_gate "$app" || continue
+    for item in "${ELECTRON_SAFE[@]}"; do drop "$base/$item"; done
+  done
+}
+
+m_test_browsers() {
+  drop "$HOME/.cache/puppeteer"
+  drop "$HOME/.cache/selenium"
+  drop "$HOME/Library/Caches/ms-playwright"
+}
+
 codex_logs() {
   drop "$HOME/.codex/archived_sessions"
 }
@@ -262,6 +331,10 @@ run_method() {
   case "$1" in
     browser-cache) browsers cache ;;
     browser-models) browsers models ;;
+    editor-cache) editor_cache ;;
+    editor-old-extensions) editor_old_extensions ;;
+    electron-cache) electron_cache ;;
+    test-browsers) m_test_browsers ;;
     chat-cache) chat_apps ;;
     user-caches) user_caches ;;
     updater-leftovers) updater_leftovers ;;
@@ -300,11 +373,90 @@ scan() {
          /Applications "$HOME/.cursor" "$HOME/.Trash" 2>/dev/null
   section "Application Support (top 15)"
   (cd "$HOME/Library/Application Support" && du -sh -- * 2>/dev/null | sort -rh | head -15)
+  section "Developer app data (read-only)"
+  local d
+  for d in "$HOME/.cursor/extensions" "$HOME/.vscode/extensions" \
+           "$HOME/Library/Application Support/Cursor" "$HOME/Library/Application Support/Code" \
+           "$HOME/Library/Application Support/Windsurf" "$HOME/Library/Application Support/Postman" \
+           "$HOME/Library/Application Support/discord" "$HOME/Library/Application Support/Notion" \
+           "$HOME/Library/Application Support/JetBrains" "$HOME/Library/Caches/JetBrains" \
+           "$HOME/Library/Application Support/Google/AndroidStudio"* "$HOME/.android" \
+           "$HOME/Library/Developer/CoreSimulator" "$HOME/Library/Developer/Xcode/iOS DeviceSupport" \
+           "$HOME/Library/Developer/Xcode/Archives" "$HOME/.ollama" "$HOME/.cache/huggingface" \
+           "$HOME/.cache/puppeteer" "$HOME/Library/Caches/ms-playwright" "$HOME/.cache/uv" \
+           "$HOME/Library/pnpm/store" "$HOME/.cargo/registry" "$HOME/.gradle" "$HOME/.m2"; do
+    [[ -e "$d" ]] && du -sh "$d" 2>/dev/null
+  done | sort -rh
+  section "Wasted: obsolete editor extensions"
+  local e ext obs name tot=0
+  for e in "${EDITORS[@]}"; do
+    IFS='|' read -r _ _ ext <<< "$e"
+    obs="$ext/.obsolete"; [[ -f "$obs" ]] || continue
+    while IFS= read -r name; do
+      [[ -n "$name" && "$name" != */* && -d "$ext/$name" ]] && tot=$((tot + $(kb "$ext/$name")))
+    done < <(grep -oE '"[^"]+":true' "$obs" | sed -E 's/^"([^"]+)":true$/\1/')
+  done
+  echo "  $((tot / 1024)) MB  (clean with: editor-old-extensions)"
+  section "Wasted: editor workspaces whose folder is gone (report only)"
+  local ws f path n=0 wkb=0
+  for ws in "$HOME/Library/Application Support"/{Cursor,Code,Windsurf}/User/workspaceStorage/*/; do
+    f="${ws}workspace.json"; [[ -f "$f" ]] || continue
+    path="$(grep -oE '"folder": *"file://[^"]+"' "$f" | sed -E 's/.*file:\/\/(.*)"/\1/')"
+    [[ -n "$path" ]] || continue
+    path="$(printf '%b' "${path//%/\\x}")"
+    [[ -d "$path" ]] || { n=$((n + 1)); wkb=$((wkb + $(kb "$ws"))); (( n <= 5 )) && echo "  missing: $path"; }
+  done
+  echo "  $n orphan workspace(s), $((wkb / 1024)) MB. They hold chat history and state, so they are never auto-cleaned."
+  section "Wasted: project node_modules not touched for 90+ days (report only)"
+  find "$HOME/Projects" -maxdepth 4 -name node_modules -type d -prune -mtime +90 2>/dev/null \
+    | while read -r d; do echo "  $(du -sh "$d" 2>/dev/null | cut -f1)  $d"; done | sort -rh | head -15
   section "Running apps"
   local app
   for app in "Google Chrome" "Brave Browser" "Microsoft Edge" "Arc" "Comet" "CocCoc" \
              "Slack" "Zalo" "Dropbox" "Cursor"; do
     is_running "$app" && echo "  running: $app"
+  done
+  echo "  (end)"
+}
+
+# ram: read-only. RAM per app, orphan dev processes, tips for the apps that run.
+ram() {
+  section "Memory"
+  echo "  total: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
+  memory_pressure 2>/dev/null | grep -i 'free percentage' | sed 's/^/  /'
+  section "RAM by app (RSS, all processes of the app summed; top 12)"
+  ps -axo rss=,comm= | awk '{
+      r=$1; $1=""; n=$0; sub(/^ +/,"",n)
+      if (match(n,/[^\/]+\.app/)) a=substr(n,RSTART,RLENGTH-4)
+      else { m=split(n,p,"/"); a=p[m] }
+      s[a]+=r }
+    END { for (k in s) printf "%7d MB  %s\n", s[k]/1024, k }' | sort -rn | head -12
+  section "Orphan dev processes (parent is launchd; may be left over)"
+  ps -axo pid=,ppid=,rss=,command= | awk '$2==1 && $4 ~ /\/(node|tsserver|esbuild|vite|webpack|next-server|jest|gradle|java|python[0-9.]*|ruby|bun|deno)$/ \
+      { printf "  pid %s  %d MB  %s\n", $1, $3/1024, substr($0, index($0,$4), 90) }' | head -15
+  echo "  (end) Review each line. Quit with: kill PID (graceful). The script never kills."
+  section "Tips for apps that run now"
+  local pair app tip
+  for pair in \
+    "Google Chrome|Open Shift+Esc (Task Manager) and close the largest tabs. Turn on Settings > Performance > Memory Saver." \
+    "Brave Browser|Turn on Memory Saver. Close the largest tabs in Task Manager." \
+    "Microsoft Edge|Turn on Sleeping Tabs and Efficiency mode." \
+    "Arc|Archive idle tabs. Lower the auto-archive time." \
+    "Cursor|Run 'Developer: Show Running Extensions'. Disable slow ones. Close unused windows and workspaces." \
+    "Visual Studio Code|Run 'Developer: Show Running Extensions'. Disable slow ones. Close unused windows." \
+    "Docker Desktop|Settings > Resources: lower Memory. Stop containers you do not use." \
+    "Slack|Quit it when not needed. Each Electron app carries its own Chromium." \
+    "Discord|Quit it when not needed. Turn off hardware acceleration if it spikes." \
+    "Zalo|Quit it when not needed." \
+    "Postman|Close workspaces and tabs you do not use. Quit when idle." \
+    "Notion|Quit it when not needed." \
+    "Spotify|Quit it when not needed." \
+    "Android Studio|Help > Change Memory Settings: lower the IDE heap. Close unused projects." \
+    "IntelliJ IDEA|Help > Change Memory Settings: lower the IDE heap. Close unused projects." \
+    "Simulator|Run: xcrun simctl shutdown all" \
+    "Ollama|Run 'ollama ps' then 'ollama stop MODEL' to unload a model." ; do
+    app="${pair%%|*}"; tip="${pair#*|}"
+    is_running "$app" && printf '  %-18s %s\n' "$app" "$tip"
   done
   echo "  (end)"
 }
@@ -342,6 +494,7 @@ clean() {
 case "$MODE" in
   list) list_methods ;;
   scan) scan ;;
+  ram) ram ;;
   clean) clean ;;
   *) usage; exit 2 ;;
 esac
