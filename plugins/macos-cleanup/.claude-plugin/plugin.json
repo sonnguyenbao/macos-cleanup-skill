@@ -3,8 +3,8 @@
   "version": "0.2.0",
   "description": "Checklist-driven macOS cleanup and RAM report. Scan, pick IDs, dry-run, then apply only what you approved.",
   "author": { "name": "sonnguyenbao", "url": "https://github.com/sonnguyenbao" },
-  "homepage": "https://github.com/sonnguyenbao/macos-cleanup-skill",
-  "repository": "https://github.com/sonnguyenbao/macos-cleanup-skill",
+  "homepage": "https://github.com/sonnguyenbao/portable-skills",
+  "repository": "https://github.com/sonnguyenbao/portable-skills",
   "license": "PolyForm-Strict-1.0.0",
   "keywords": ["macos", "cleanup", "disk", "cache", "ram", "developer-tools", "homebrew", "docker", "xcode"]
 }

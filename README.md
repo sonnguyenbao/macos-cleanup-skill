@@ -1,4 +1,4 @@
-# sonnguyenbao-skills
+# portable-skills
 
 A collection of AI skills and plugins. Each plugin lives in `plugins/<name>/`.
 
@@ -23,17 +23,18 @@ Options cover browser and chat-app caches, user caches and logs, package caches 
 
 ```bash
 # Claude Code plugin (Claude Code 2.1.275 or later)
-/plugin install macos-cleanup --marketplace sonnguyenbao/macos-cleanup-skill
+/plugin marketplace add sonnguyenbao/portable-skills
+/plugin install macos-cleanup@sonnguyenbao-skills
 
 # Many AI tools, through the skills CLI
-npx skills add sonnguyenbao/macos-cleanup-skill
+npx skills add sonnguyenbao/portable-skills
 ```
 
 ### Manual install
 
 ```bash
-git clone https://github.com/sonnguyenbao/macos-cleanup-skill ~/tools/macos-cleanup-skill
-cd ~/tools/macos-cleanup-skill/plugins/macos-cleanup
+git clone https://github.com/sonnguyenbao/portable-skills ~/tools/portable-skills
+cd ~/tools/portable-skills/plugins/macos-cleanup
 ```
 
 Then connect it to your AI tool. Paths below are from the repo root. The script is plain bash, so any tool that can run shell commands works.
