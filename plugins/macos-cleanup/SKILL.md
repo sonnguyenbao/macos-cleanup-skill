@@ -1,6 +1,7 @@
 ---
 name: macos-cleanup
-description: Clean up macOS disk space with a checklist of options (risk and effect shown). Scan, pick cleanup IDs, dry-run, then apply only what the user approved. Covers caches, logs, npm, pnpm, uv, pip, Homebrew, Xcode, old Python packages, Docker and the Trash.
+license: PolyForm-Strict-1.0.0
+description: Clean up macOS disk space and find RAM hogs, with a checklist of options (risk and effect shown). Scan, pick cleanup IDs, dry-run, then apply only what the user approved. Covers caches, logs, npm, pnpm, uv, pip, Homebrew, Xcode, Cursor and VS Code, Electron apps, Docker, old Python packages and the Trash.
 ---
 
 # macOS cleanup

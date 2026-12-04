@@ -1,0 +1,14 @@
+{
+  "name": "sonnguyenbao-skills",
+  "description": "Skills and plugins by sonnguyenbao",
+  "owner": { "name": "sonnguyenbao", "url": "https://github.com/sonnguyenbao" },
+  "plugins": [
+    {
+      "name": "macos-cleanup",
+      "source": "./plugins/macos-cleanup",
+      "description": "Checklist-driven macOS cleanup and RAM report. Dry run by default; deletes only with --apply.",
+      "category": "productivity",
+      "tags": ["macos", "cleanup", "disk", "ram", "developer-tools"]
+    }
+  ]
+}
