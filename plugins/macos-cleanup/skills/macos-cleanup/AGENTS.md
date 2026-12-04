@@ -4,6 +4,10 @@ The script is `scripts/macos_clean.sh` inside this skill's folder (the folder th
 
 Measure first. Show a checklist. Run only what the user picks.
 
+## Language
+
+Write the skill's text, the script and its output in English. Talk to the user in the language they use. If the user writes in Vietnamese, reply in Vietnamese. Keep option IDs, commands, file paths and the script's output in English, so the user can copy them. Translate the risk levels, the effects, and the summary in your own words. Do not change their meaning.
+
 ## Workflow
 
 1. **Scan** (read-only):
