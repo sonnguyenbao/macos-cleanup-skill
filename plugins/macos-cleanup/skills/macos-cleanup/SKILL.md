@@ -29,13 +29,33 @@ Measure first. Show a checklist. Run only what the user picks.
    ```bash
    scripts/macos_clean.sh clean --only npm-cache,brew-cache
    ```
-   Show the sizes it reports. Ask for a final yes.
-4. **Apply** only after the yes:
+   Show the sizes it reports, and the risk and effect of each ID. Ask for a final yes to that exact list.
+4. **Apply** only after the yes. `--apply` needs a confirmation. An agent shell has no terminal, so pass `--yes`, and only after the user said yes:
    ```bash
-   scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply
+   scripts/macos_clean.sh clean --only npm-cache,brew-cache --apply --yes
    ```
-   Add `--quit-apps` only if the user agrees to quit running browsers or chat apps. The script quits them gracefully and never force-kills.
-5. **Verify:** `df -h /` and `brew doctor` if Homebrew was used. Report the before and after sizes.
+   High-risk IDs also need `--allow-high` and a separate, explicit yes from the user for that ID. Add `--quit-apps` only if the user agrees to quit running browsers or chat apps. The script quits them gracefully and never force-kills.
+5. **Report:** the script ends with a summary. Repeat it to the user, and do not shorten it away:
+   - the line `DONE: removed about N MB. Free space gained: M MB.`
+   - the table of each option and how much it cleaned, and which options were skipped
+   - `Still cleanable`: options that still hold data, with size and risk. Tell the user two choices: run them later with the printed command (dry run first), or keep the data and skip. Both are fine. Do not push the user to clean more.
+6. **Verify:** `df -h /` and `brew doctor` if Homebrew was used. Report the before and after sizes.
+
+## Consent and memory
+
+The user decides what runs. You do not.
+
+- Before you ask for a yes, show every chosen ID with its risk and its effect. Say that deleted items cannot be recovered.
+- Never pass `--yes` unless the user said yes in this conversation to the exact list of IDs.
+- For a high-risk ID, say plainly what is lost and get a separate yes. Never add it to a list the user did not name.
+- Do not run `clean --apply` just because the scan found something big. Do not choose IDs for the user.
+- **Remember (optional):** only if the user wants to skip questions next time. Offer it once, after a successful run, and only for low and medium IDs. Explain that `auto --apply` will then run them without asking, and that `config clear` undoes it. Save with:
+  ```bash
+  scripts/macos_clean.sh config save --only npm-cache,brew-cache --yes
+  ```
+  The config is `~/.config/macos-cleanup/config`. Do not edit it by hand. High-risk IDs are never saved.
+- **Auto:** run `scripts/macos_clean.sh config show` first and tell the user what is remembered. Run `auto --apply` only when the user asks for it. `auto` without `--apply` is a dry run. It never quits apps, and it skips apps that are running.
+- Every applied run is logged to `~/.config/macos-cleanup/history.log`. Tell the user where it is.
 
 ## Checklist options
 
@@ -107,4 +127,4 @@ Ask the user explicitly before any of these, and only as a separate step:
 
 ## Output
 
-Report as a table: item, size before, size after, action. Then list what was skipped and why. Keep it short.
+Report as a table: item, size before, size after, action. Then list what was skipped and why. Say where the history log is. Keep it short.

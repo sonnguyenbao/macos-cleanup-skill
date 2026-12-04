@@ -45,19 +45,34 @@ Usage:
   macos_clean.sh scan                      read-only report of disk use and developer app data
   macos_clean.sh ram                       read-only report of RAM use by app, with tips
   macos_clean.sh clean --only IDS [opts]   dry run for the chosen IDS (comma-separated)
+  macos_clean.sh config show               show remembered options and the last runs
+  macos_clean.sh config save --only IDS    remember IDS for auto mode (needs your consent)
+  macos_clean.sh config clear              forget remembered options
+  macos_clean.sh auto [--apply]            run remembered options (dry run unless --apply)
+
+Nothing is deleted by list, scan, ram, config or a dry run.
 
 Options:
-  --apply        actually delete (default is a dry run)
+  --apply        actually delete (default is a dry run). Asks you to confirm first
+  --yes          answer the confirmation with yes. Use it only after the user agreed
+  --allow-high   also allow high-risk IDs when --yes is used (high-risk IDs are never remembered)
   --quit-apps    with --apply: quit running browsers and chat apps first (graceful, never force)
 EOF
 }
 
 MODE="${1:-}"
 [[ $# -gt 0 ]] && shift
-APPLY=0 QUIT=0 ONLY=""
+SUB=""
+if [[ "$MODE" == config ]]; then SUB="${1:-}"; [[ $# -gt 0 ]] && shift; fi
+APPLY=0 QUIT=0 ONLY="" YES=0 ALLOW_HIGH=0 AUTO=0
+CONF_DIR="${MACOS_CLEAN_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/macos-cleanup}"
+CONF="$CONF_DIR/config"
+LOG="$CONF_DIR/history.log"
 while (( $# )); do
   case "$1" in
     --apply) APPLY=1 ;;
+    --yes) YES=1 ;;
+    --allow-high) ALLOW_HIGH=1 ;;
     --quit-apps) QUIT=1 ;;
     --only) ONLY="${2:-}"; shift ;;
     *) echo "unknown option: $1" >&2; usage; exit 2 ;;
@@ -66,10 +81,70 @@ while (( $# )); do
 done
 
 TOTAL_KB=0
+ESTIMATING=0 CUR_ID="" BLOCKED="" SKIPPED="" RESULTS=""
+# Options that call a tool (brew, pnpm, docker, sudo). Their size is not measured here.
+TOOL_MANAGED="pnpm-prune brew-cache brew-autoremove docker-prune docker-unused-images system-caches"
 section() { echo; echo "== $1"; }
 kb() { [[ -e "$1" ]] || { echo 0; return; }; du -sk "$1" 2>/dev/null | awk '{print $1+0}'; }
 is_running() { pgrep -f "/$1.app/" >/dev/null 2>&1; }
 selected() { [[ ",$ONLY," == *",$1,"* ]]; }
+
+method_row() { local m; for m in "${METHODS[@]}"; do [[ "${m%%|*}" == "$1" ]] && { echo "$m"; return 0; }; done; return 1; }
+risk_of() { local r; r="$(method_row "$1")" || return 1; echo "$r" | cut -d'|' -f2; }
+title_of() { method_row "$1" | cut -d'|' -f3; }
+effect_of() { method_row "$1" | cut -d'|' -f4; }
+
+# saved_ids: IDs remembered in the config file. The file is parsed, never sourced.
+# Each ID must exist in METHODS and must not be high risk.
+saved_ids() {
+  [[ -f "$CONF" ]] || return 0
+  local line id out=""
+  line="$(grep -m1 '^auto=' "$CONF" | cut -d= -f2-)"
+  for id in ${line//,/ }; do
+    case "$(risk_of "$id" 2>/dev/null)" in low|medium) out+="${out:+,}$id" ;; esac
+  done
+  echo "$out"
+}
+
+# show_plan IDS: risk, title and effect for each ID
+show_plan() {
+  local id
+  for id in ${1//,/ }; do
+    printf '  - %-22s [%s] %s\n      effect: %s\n' "$id" "$(risk_of "$id")" "$(title_of "$id")" "$(effect_of "$id")"
+  done
+}
+
+# consent MESSAGE IDS: 0 only if the user agreed. --yes counts as agreement.
+# Without a terminal and without --yes it refuses. High-risk IDs need --allow-high with --yes,
+# or the user must type the ID in a terminal.
+consent() {
+  local msg="$1" ids="$2" id answer high=""
+  for id in ${ids//,/ }; do [[ "$(risk_of "$id")" == high ]] && high="$high $id"; done
+  echo "$msg"
+  show_plan "$ids"
+  if (( YES )); then
+    if [[ -n "$high" ]] && (( ! ALLOW_HIGH )); then
+      echo "REFUSED: high-risk options need --allow-high:$high" >&2; return 1
+    fi
+    return 0
+  fi
+  if [[ ! -t 0 ]]; then
+    echo "REFUSED: no terminal to ask you. Add --yes only after the user agreed." >&2; return 1
+  fi
+  read -r -p "Type 'yes' to continue: " answer
+  [[ "$answer" == yes ]] || { echo "Cancelled. Nothing changed."; return 1; }
+  for id in $high; do
+    read -r -p "HIGH RISK. Type the ID '$id' to confirm: " answer
+    [[ "$answer" == "$id" ]] || { echo "Cancelled. Nothing changed."; return 1; }
+  done
+  return 0
+}
+
+log_run() {
+  mkdir -p "$CONF_DIR" 2>/dev/null || return 0
+  printf '%s | %s | ids=%s | removed_mb=%s | free_gained_mb=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" \
+    "$( ((AUTO)) && echo auto || echo manual )" "$ONLY" "$1" "$2" >> "$LOG" 2>/dev/null
+}
 
 # remove_tree PATH: delete PATH and everything under it, depth first, one entry at a time.
 # find does not follow symlinks: a link is removed itself, never its target.
@@ -103,12 +178,17 @@ drop_children() {
 
 # app_gate NAME: 0 when NAME's data may be cleaned. With --quit-apps --apply it quits NAME first.
 app_gate() {
+  if (( ESTIMATING )); then
+    is_running "$1" && BLOCKED="$BLOCKED${BLOCKED:+, }$1"
+    return 0
+  fi
   if is_running "$1" && (( QUIT && APPLY )); then
     osascript -e "quit app \"$1\"" >/dev/null 2>&1
     sleep 2
   fi
   if is_running "$1"; then
     echo "  skipped: $1 is running (quit it, or use --quit-apps --apply)"
+    SKIPPED="$SKIPPED${SKIPPED:+; }$CUR_ID ($1 is running)"
     return 1
   fi
   return 0
@@ -260,7 +340,7 @@ m_npm() { drop "$HOME/.npm/_cacache"; }
 m_pip() { drop "$HOME/Library/Caches/pip"; }
 
 m_uv() {
-  if pgrep -x uv >/dev/null 2>&1; then echo "  skipped: a uv process is running"; return; fi
+  if (( ! ESTIMATING )) && pgrep -x uv >/dev/null 2>&1; then echo "  skipped: a uv process is running"; SKIPPED="$SKIPPED${SKIPPED:+; }$CUR_ID (uv is running)"; return; fi
   drop "$HOME/.cache/uv"
 }
 
@@ -367,11 +447,17 @@ run_method() {
 
 list_methods() {
   echo "Cleanup checklist. Choose IDs, then: macos_clean.sh clean --only id1,id2 [--apply]"
-  local m id risk title effect
+  echo "Risk: low = cache or log that apps rebuild. medium = must be downloaded or rebuilt again, can be slow or large."
+  echo "      high = hard to recover or wide effect; always needs extra confirmation and is never remembered."
+  echo "Nothing is deleted by list, scan or ram. clean is a dry run unless you add --apply."
+  local m id risk title effect saved mark
+  saved=",$(saved_ids),"
   for m in "${METHODS[@]}"; do
     IFS='|' read -r id risk title effect <<< "$m"
-    printf '[ ] %-22s %-7s %s\n        effect: %s\n' "$id" "$risk" "$title" "$effect"
+    mark="   "; [[ "$saved" == *",$id,"* ]] && mark="[auto]"
+    printf '[ ] %-22s %-7s %s %s\n        effect: %s\n' "$id" "$risk" "$mark" "$title" "$effect"
   done
+  echo "([auto] = remembered for 'auto'. See: macos_clean.sh config show)"
 }
 
 scan() {
@@ -470,6 +556,81 @@ ram() {
   echo "  (end)"
 }
 
+bold() { if [[ -t 1 ]]; then printf '\033[1m%s\033[0m' "$*"; else printf '%s' "$*"; fi; }
+fmt_kb() { local k="$1"; if (( k < 1024 )); then echo "${k} KB"; else echo "$((k / 1024)) MB"; fi; }
+tool_ready() {
+  case "$1" in
+    pnpm-prune) command -v pnpm >/dev/null ;;
+    brew-cache|brew-autoremove) command -v brew >/dev/null ;;
+    docker-prune|docker-unused-images) command -v docker >/dev/null ;;
+    *) return 0 ;;
+  esac
+}
+
+# summary FREE_GAINED_KB: what was cleaned, per option, then what can still be cleaned.
+summary() {
+  local gained="$1" line id kb verb m est rows="" unknown="" note app blocked_here
+  if (( APPLY )); then verb="Cleaned"; else verb="Would clean"; fi
+  echo; echo "=============================================================="
+  if (( APPLY )); then
+    echo "  $(bold "DONE: removed about $((TOTAL_KB / 1024)) MB. Free space gained: $((gained / 1024)) MB.")"
+  else
+    echo "  $(bold "DRY RUN: would remove about $((TOTAL_KB / 1024)) MB. Nothing was deleted.")"
+  fi
+  echo "=============================================================="
+  printf '  %-24s %-7s %s\n' "Option" "Risk" "$verb"
+  while IFS='|' read -r id kb; do
+    [[ -n "$id" ]] || continue
+    if [[ "$SKIPPED" == *"$id ("* ]]; then
+      printf '  %-24s %-7s %s\n' "$id" "$(risk_of "$id")" "skipped, data kept"; continue
+    fi
+    case " $TOOL_MANAGED " in
+      *" $id "*) printf '  %-24s %-7s %s\n' "$id" "$(risk_of "$id")" "by the tool (see output above)" ;;
+      *) printf '  %-24s %-7s %s\n' "$id" "$(risk_of "$id")" "$(fmt_kb "$kb")" ;;
+    esac
+  done <<< "$RESULTS"
+  if [[ -n "$SKIPPED" ]]; then
+    echo; echo "  Skipped, data kept: $SKIPPED"
+  fi
+
+  # Measure what is left, with a read-only pass over every option.
+  local sA=$APPLY sT=$TOTAL_KB sQ=$QUIT
+  APPLY=0 QUIT=0 ESTIMATING=1 BLOCKED=""
+  for m in "${METHODS[@]}"; do
+    id="${m%%|*}"
+    if (( ! sA )) && selected "$id"; then continue; fi
+    case " $TOOL_MANAGED " in
+      *" $id "*) selected "$id" || { tool_ready "$id" && unknown="$unknown $id"; }; continue ;;
+    esac
+    CUR_ID="$id"; BLOCKED=""; TOTAL_KB=0
+    run_method "$id" >/dev/null 2>&1
+    est=$TOTAL_KB
+    if (( est >= 1024 )); then
+      note=""; [[ -n "$BLOCKED" ]] && note="  [quit first: $BLOCKED]"
+      rows="$rows$id|$est|$note"$'\n'
+    fi
+  done
+  APPLY=$sA TOTAL_KB=$sT QUIT=$sQ ESTIMATING=0
+
+  section "Still cleanable (your choice)"
+  if [[ -z "$rows" && -z "$unknown" ]]; then
+    echo "  Nothing else of 1 MB or more was found."
+  else
+    local ids="" high=""
+    printf '  %-24s %-7s %-10s %s\n' "Option" "Risk" "Size" "Effect"
+    while IFS='|' read -r id kb note; do
+      [[ -n "$id" ]] || continue
+      printf '  %-24s %-7s %-10s %s%s\n' "$id" "$(risk_of "$id")" "$(fmt_kb "$kb")" "$(effect_of "$id" | sed 's/\. .*/./')" "$note"
+      [[ "$(risk_of "$id")" == high ]] && high="$high${high:+,}$id" || ids="$ids${ids:+,}$id"
+    done <<< "$rows"
+    [[ -n "$unknown" ]] && echo "  Size not measured (tool-managed). Dry run each to see its size:$unknown"
+    echo
+    [[ -n "$ids" ]] && echo "  To clean more later: macos_clean.sh clean --only $ids   (dry run first)"
+    [[ -n "$high" ]] && echo "  High risk ($high): choose it on its own. It needs an extra confirmation."
+    echo "  To keep this data: do nothing. Nothing else is deleted."
+  fi
+}
+
 clean() {
   if [[ -z "$ONLY" ]]; then
     echo "No methods chosen. Run 'macos_clean.sh list' and pass --only IDS." >&2
@@ -481,23 +642,69 @@ clean() {
     for m in "${METHODS[@]}"; do [[ "${m%%|*}" == "$id" ]] && found=1; done
     (( found )) || { echo "unknown method ID: $id" >&2; exit 2; }
   done
+  if (( APPLY && ! AUTO )); then
+    consent "PLAN: these options delete data. Deleted items cannot be recovered." "$ONLY" || exit 1
+  fi
   if (( APPLY )); then echo "CLEAN: applying"; else echo "CLEAN: dry run, nothing deleted (add --apply)"; fi
-  local free_before free_after title
+  local free_before free_after title k0 gained=0
   free_before=$(df -k / | awk 'NR==2{print $4}')
   for m in "${METHODS[@]}"; do
     id="${m%%|*}"
     selected "$id" || continue
     title="$(echo "$m" | cut -d'|' -f3)"
     section "$title"
+    echo "  risk: $(risk_of "$id"). $(effect_of "$id")"
+    CUR_ID="$id"; k0=$TOTAL_KB
     run_method "$id"
+    RESULTS="$RESULTS$id|$((TOTAL_KB - k0))"$'\n'
   done
   section "Total"
   if (( APPLY )); then
     free_after=$(df -k / | awk 'NR==2{print $4}')
     echo "  removed about $((TOTAL_KB / 1024)) MB; free space gained $(( (free_after - free_before) / 1024 )) MB"
+    log_run "$((TOTAL_KB / 1024))" "$(( (free_after - free_before) / 1024 ))"
+    echo "  logged to $LOG"
+    gained=$((free_after - free_before))
   else
     echo "  would remove about $((TOTAL_KB / 1024)) MB"
   fi
+  summary "$gained"
+}
+
+config_cmd() {
+  local id saved
+  case "$SUB" in
+    show)
+      echo "Config file: $CONF"
+      saved="$(saved_ids)"
+      if [[ -z "$saved" ]]; then echo "  No remembered options. 'auto' will not run anything."
+      else echo "  Remembered for auto ($(grep -m1 '^saved_at=' "$CONF" | cut -d= -f2-)):"; show_plan "$saved"; fi
+      if [[ -f "$LOG" ]]; then echo "Last runs ($LOG):"; tail -5 "$LOG" | sed 's/^/  /'; else echo "No runs logged yet."; fi ;;
+    save)
+      [[ -n "$ONLY" ]] || { echo "Pass --only IDS to remember." >&2; exit 2; }
+      for id in ${ONLY//,/ }; do
+        risk_of "$id" >/dev/null 2>&1 || { echo "unknown method ID: $id" >&2; exit 2; }
+        [[ "$(risk_of "$id")" == high ]] && { echo "REFUSED: '$id' is high risk and is never remembered." >&2; exit 2; }
+      done
+      consent "REMEMBER: 'auto --apply' will run these options WITHOUT asking again. You can undo this with: config clear" "$ONLY" || exit 1
+      mkdir -p "$CONF_DIR" && chmod 700 "$CONF_DIR"
+      printf 'auto=%s\nsaved_at=%s\n' "$ONLY" "$(date '+%Y-%m-%d %H:%M:%S')" > "$CONF" && chmod 600 "$CONF"
+      echo "Saved to $CONF" ;;
+    clear)
+      rm -f -- "$CONF"; echo "Remembered options removed. History log kept: $LOG" ;;
+    *) echo "usage: macos_clean.sh config show|save --only IDS|clear" >&2; exit 2 ;;
+  esac
+}
+
+auto_cmd() {
+  ONLY="$(saved_ids)"
+  if [[ -z "$ONLY" ]]; then
+    echo "No remembered options. Save some first: macos_clean.sh config save --only IDS" >&2; exit 2
+  fi
+  AUTO=1
+  (( QUIT )) && { echo "note: --quit-apps is ignored in auto mode. Running apps are skipped."; QUIT=0; }
+  echo "AUTO: running the options you saved on $(grep -m1 '^saved_at=' "$CONF" | cut -d= -f2-)"
+  clean
 }
 
 case "$MODE" in
@@ -505,5 +712,7 @@ case "$MODE" in
   scan) scan ;;
   ram) ram ;;
   clean) clean ;;
+  config) config_cmd ;;
+  auto) auto_cmd ;;
   *) usage; exit 2 ;;
 esac
