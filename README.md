@@ -30,6 +30,18 @@ Options cover browser and chat-app caches, user caches and logs, package caches 
 npx skills add sonnguyenbao/portable-skills
 ```
 
+### OpenAI Codex and ChatGPT
+
+The repo has a Codex catalog at `.agents/plugins/marketplace.json` and a portable manifest at `plugins/macos-cleanup/plugin.json`.
+
+```bash
+codex plugin marketplace add sonnguyenbao/portable-skills
+```
+
+Then install the plugin from the Plugins directory in the ChatGPT desktop app. The plugin runs a local script, so it is marked `requires_local_executor` (Desktop only). Not tested here.
+
+To build the ZIP for the OpenAI plugin portal (Skills only): `tools/package-openai.sh macos-cleanup`. The ZIP is written to `dist/`.
+
 ### Manual install
 
 ```bash

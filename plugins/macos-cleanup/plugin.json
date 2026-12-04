@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "macos-cleanup",
+  "version": "0.2.0",
+  "description": "Checklist-driven macOS cleanup and RAM report. Scan, pick IDs, dry-run, then apply only what you approved.",
+  "author": { "name": "sonnguyenbao", "url": "https://github.com/sonnguyenbao" },
+  "homepage": "https://github.com/sonnguyenbao/portable-skills",
+  "repository": "https://github.com/sonnguyenbao/portable-skills",
+  "license": "PolyForm-Strict-1.0.0",
+  "keywords": ["macos", "cleanup", "disk", "cache", "ram", "developer-tools", "homebrew", "docker", "xcode"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "macOS Cleanup",
+        "shortDescription": "Clean disk, check RAM",
+        "longDescription": "Scans macOS disk and RAM use, shows a checklist of cleanup options with a risk level and effect for each, runs a dry run of the options you pick, and deletes only after you approve. Covers caches, logs, npm, pnpm, uv, pip, Homebrew, Xcode, Cursor and VS Code, Electron apps, Docker, and the Trash. It runs a bundled bash script on your Mac and makes no network requests.",
+        "developerName": "sonnguyenbao",
+        "category": "Productivity",
+        "capabilities": [],
+        "defaultPrompt": [
+          "Scan my Mac and show what is using disk space.",
+          "Which apps use the most RAM right now?",
+          "Show the cleanup checklist and dry-run the low-risk options."
+        ],
+        "brandColor": "#2563EB",
+        "brandColorDark": "#60A5FA",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "sonnguyenbao-skills",
+  "interface": { "displayName": "sonnguyenbao skills" },
+  "plugins": [
+    {
+      "name": "macos-cleanup",
+      "source": { "source": "local", "path": "./plugins/macos-cleanup" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
